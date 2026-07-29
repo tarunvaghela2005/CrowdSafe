@@ -18,6 +18,8 @@ const feedbackRoutes = require("./routes/feedbackRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const testEmailRoutes = require("./routes/testEmailRoutes");
 
+const aiRoutes = require("./routes/aiRoutes");
+
 const app = express();
 const cors = require("cors");
 app.use(
@@ -43,6 +45,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/feedback", feedbackRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/email", testEmailRoutes);
+app.use("/api/ai", aiRoutes);
 app.get("/", (req, res) => {
   res.send("CrowdSafe API is Running...");
 });
@@ -55,7 +58,7 @@ const server = http.createServer(app);
 initSocket(server);
 
 
-server.listen(PORT,()=>{
+server.listen(PORT, () => {
 
-    console.log(`🚀 Server running on port ${PORT}`); 
+  console.log(`🚀 Server running on port ${PORT}`);
 });
