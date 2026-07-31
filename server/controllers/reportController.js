@@ -4,6 +4,7 @@ const Notification = require("../models/Notification");
 const sendEmail = require("../services/emailService");
 const { getIO } = require("../socket/socket");
 
+
 // Create Report
 const createReport = async (req, res) => {
     try {
@@ -82,14 +83,93 @@ const createReport = async (req, res) => {
 
         console.log("Saving report...");
 
+        // ==========================
+        // Get AI Result From Frontend
+        // ==========================
+
+        let aiResult = null;
+
+
+        if (req.body.aiAnalysis) {
+
+            try {
+
+                aiResult = JSON.parse(
+                    req.body.aiAnalysis
+                );
+
+                console.log(
+                    "Received AI Result:",
+                    JSON.stringify(aiResult, null, 2)
+                );
+
+            } catch (error) {
+
+                console.log(
+                    "AI JSON Parse Error:",
+                    error.message
+                );
+
+            }
+
+        }
+
+
+
+        // ==========================
+        // Create Report
+        // ==========================
+
         const report = await Report.create({
+
             title,
+
             description,
+
             category,
+
             reportedBy: req.user.id,
+
             location,
-            priority,
-            images: imageUrls
+
+            priority:
+                aiResult?.priority ||
+                priority ||
+                "Medium",
+
+            images: imageUrls,
+
+            aiAnalysis: {
+
+                category:
+                    aiResult?.category || "",
+
+                priority:
+                    aiResult?.priority || "",
+
+                confidence:
+                    aiResult?.confidence || 0,
+
+                // NEW FIELD
+                riskScore:
+                    aiResult?.riskScore || 0,
+
+                summary:
+                    aiResult?.summary || "",
+
+                reason:
+                    aiResult?.reason || "",
+
+                fakeReportProbability:
+                    aiResult?.fakeReportProbability || "",
+
+                duplicate:
+                    aiResult?.duplicate || null,
+
+                imageVerification:
+                    aiResult?.imageVerification || null
+
+            }
         });
 
         console.log("Report saved successfully!");

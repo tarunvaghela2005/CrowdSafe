@@ -1,6 +1,14 @@
+
+
 const { analyzeIncident } = require("../services/aiService");
 
 const analyzeReport = async (req, res) => {
+
+    console.log("===== AI REQUEST =====");
+    console.log("Content-Type:", req.headers["content-type"]);
+    console.log("Body:", req.body);
+    console.log("File:", req.file);
+    console.log("======================");
 
     try {
 
@@ -9,7 +17,6 @@ const analyzeReport = async (req, res) => {
             description
         } = req.body;
 
-        // Validation
         if (!title || !description) {
 
             return res.status(400).json({
@@ -19,15 +26,27 @@ const analyzeReport = async (req, res) => {
 
         }
 
-        // Analyze incident using Gemini AI
-        const result = await analyzeIncident(
+        // Get uploaded image buffer (memoryStorage)
+        const imageBuffer = req.file
+            ? req.file.buffer
+            : null;
+
+        const mimeType = req.file ? req.file.mimetype : null;
+
+        // AI Incident Analysis + Duplicate Detection + Image Verification
+        const aiResult = await analyzeIncident(
             title,
-            description
+            description,
+            imageBuffer,
+            mimeType
         );
 
         return res.status(200).json({
+
             success: true,
-            data: result
+
+            data: aiResult
+
         });
 
     } catch (error) {
@@ -35,8 +54,11 @@ const analyzeReport = async (req, res) => {
         console.error("AI Controller Error:", error);
 
         return res.status(500).json({
+
             success: false,
+
             message: error.message || "AI analysis failed."
+
         });
 
     }

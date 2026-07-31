@@ -1,5 +1,4 @@
 const mongoose = require("mongoose");
-// const Report = require("../models/Report");
 
 const reportSchema = new mongoose.Schema(
     {
@@ -72,21 +71,70 @@ const reportSchema = new mongoose.Schema(
             default: "Medium"
         },
 
-
         adminRemark: {
             type: String,
             default: ""
         },
 
-        aiScore: {
-            type: Number,
-            default: 0
+        // ==========================
+        // AI Analysis
+        // ==========================
+        aiAnalysis: {
+
+            category: {
+                type: String,
+                default: ""
+            },
+
+            priority: {
+                type: String,
+                default: ""
+            },
+
+            confidence: {
+                type: Number,
+                default: 0
+            },
+
+            // AI Risk Score
+            riskScore: {
+                type: Number,
+                default: 0
+            },
+
+            summary: {
+                type: String,
+                default: ""
+            },
+
+            reason: {
+                type: String,
+                default: ""
+            },
+
+            fakeReportProbability: {
+                type: String,
+                default: ""
+            },
+
+            // Duplicate Detection
+            duplicate: {
+                type: Object,
+                default: null
+            },
+
+            // AI Image Verification
+            imageVerification: {
+                type: Object,
+                default: null
+            }
+
         }
 
     },
     {
         timestamps: true
-    });
-
+    }
+);
 
 module.exports = mongoose.model("Report", reportSchema);
