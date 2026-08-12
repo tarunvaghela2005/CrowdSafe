@@ -4,7 +4,9 @@ const router = express.Router();
 const {
     createNotification,
     getMyNotifications,
+    getUnreadNotificationCount,
     markNotificationAsRead,
+    markAllNotificationsAsRead,
     deleteNotification
 } = require("../controllers/notificationController");
 
@@ -21,11 +23,17 @@ router.post(
 
 // Get Logged-in User Notifications
 router.get(
-    "/",
+    "/my",
     authMiddleware,
     getMyNotifications
 );
 
+// Mark All Notifications as Read
+router.patch(
+    "/read-all",
+    authMiddleware,
+    markAllNotificationsAsRead
+);
 
 // Mark Notification as Read
 router.patch(
@@ -41,5 +49,6 @@ router.delete(
     authMiddleware,
     deleteNotification
 );
+
 
 module.exports = router;

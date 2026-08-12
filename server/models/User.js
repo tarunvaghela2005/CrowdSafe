@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema(
             trim: true,
         },
 
+        dateOfBirth: {
+            type: Date,
+            default: null,
+        },
+
         profileImage: {
             type: String,
             default: "",
@@ -55,6 +60,7 @@ const userSchema = new mongoose.Schema(
     {
         timestamps: true,
     }
+
 );
 
 module.exports = mongoose.model("User", userSchema);

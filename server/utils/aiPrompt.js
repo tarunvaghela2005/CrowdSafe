@@ -1,15 +1,13 @@
 const INCIDENT_PROMPT = `
 You are an AI assistant for the CrowdSafe Incident Reporting System.
 
-Analyze the incident title and description.
+Analyze the incident title, description, and captured GPS location.
 
 Return ONLY valid JSON.
-
 Do NOT return markdown.
 Do NOT wrap the JSON in \`\`\`.
-Do NOT explain anything.
-Every field is REQUIRED.
-Never omit any field.
+Do NOT explain anything outside the JSON.
+Every field is REQUIRED. Never omit any field.
 
 Return this exact JSON structure:
 
@@ -20,7 +18,12 @@ Return this exact JSON structure:
   "riskScore": 0,
   "summary": "",
   "fakeReportProbability": "",
-  "reason": ""
+  "reason": "",
+  "locationVerification": {
+    "isConsistent": true,
+    "detectedLandmark": "",
+    "reason": ""
+  }
 }
 
 Rules:
@@ -43,21 +46,10 @@ Rules:
 3. confidence must be an integer from 0 to 100.
 
 4. riskScore must be an integer from 0 to 100.
-
 Risk Score Guide:
 0-39 = Low Risk
 40-69 = Medium Risk
 70-100 = High Risk
-
-Consider:
-- Danger to human life
-- Number of people affected
-- Property damage
-- Traffic disruption
-- Fire intensity
-- Flood severity
-- Medical urgency
-- Crime seriousness
 
 5. summary must be one short paragraph.
 
@@ -66,9 +58,13 @@ Consider:
 - Medium
 - High
 
-7. reason must briefly explain the analysis.
+7. Location Verification Rules:
+- Extract any landmark, street name, or location mentioned in the description (e.g. "SG Highway", "Usmanpura", "Ashram Road", "SP Ring Road", "Vastrapur").
+- Compare the mentioned landmark with the provided GPS location coordinates.
+- If the description explicitly mentions a specific landmark (e.g. "SG Highway") BUT the captured GPS coordinates map to a completely different area far away (e.g. "SP Ring Road" or a different distant city), set locationVerification.isConsistent to false, set fakeReportProbability to "High", and explain the mismatch in locationVerification.reason and reason.
+- If no specific conflicting landmark is mentioned or GPS matches the general area, set locationVerification.isConsistent to true.
 
-Return ONLY the JSON object.
+8. Return ONLY the JSON object.
 `;
 
 module.exports = INCIDENT_PROMPT;

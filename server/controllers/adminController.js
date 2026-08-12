@@ -202,7 +202,10 @@ const getAllReports = async (req, res) => {
         const reports = await Report.find()
             .populate("reportedBy", "name email")
             .populate("category", "name")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -249,7 +252,10 @@ const searchReports = async (req, res) => {
         })
             .populate("reportedBy", "name email")
             .populate("category", "name")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -289,7 +295,10 @@ const filterReports = async (req, res) => {
         const reports = await Report.find(filter)
             .populate("reportedBy", "name email")
             .populate("category", "name")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -317,7 +326,10 @@ const filterReportsByStatus = async (req, res) => {
         })
             .populate("category", "name")
             .populate("reportedBy", "name email")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -345,7 +357,10 @@ const filterReportsByCategory = async (req, res) => {
         })
             .populate("category", "name")
             .populate("reportedBy", "name email")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -373,7 +388,10 @@ const filterReportsByPriority = async (req, res) => {
         })
             .populate("category", "name")
             .populate("reportedBy", "name email")
-            .sort({ createdAt: -1 });
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
 
         res.status(200).json({
             success: true,
@@ -389,6 +407,61 @@ const filterReportsByPriority = async (req, res) => {
         });
 
     }
+};
+
+
+const filterReportsByRisk = async (req, res) => {
+
+    try {
+
+        const { risk } = req.query;
+
+        let filter = {};
+
+        if (risk === "high") {
+
+            filter["aiAnalysis.riskScore"] = {
+                $gte: 80
+            };
+
+        } else if (risk === "medium") {
+
+            filter["aiAnalysis.riskScore"] = {
+                $gte: 50,
+                $lt: 80
+            };
+
+        } else if (risk === "low") {
+
+            filter["aiAnalysis.riskScore"] = {
+                $lt: 50
+            };
+
+        }
+
+        const reports = await Report.find(filter)
+            .populate("reportedBy", "name email")
+            .populate("category", "name")
+            .sort({
+                "aiAnalysis.riskScore": -1,
+                createdAt: -1
+            });
+
+        res.status(200).json({
+            success: true,
+            count: reports.length,
+            data: reports
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+
+    }
+
 };
 
 // Get Report Details
@@ -486,7 +559,7 @@ const rejectReport = async (req, res) => {
             message: `Your report "${report.title}" has been rejected by the admin.`,
             type: "Warning"
         });
-        
+
         res.status(200).json({
             success: true,
             message: "Report rejected successfully",
@@ -532,6 +605,98 @@ const deleteReportByAdmin = async (req, res) => {
     }
 };
 
+// AI Analytics Dashboard
+const getAIAnalytics = async (req, res) => {
+
+    try {
+
+        const reports = await Report.find();
+
+        const analytics = {
+
+            totalAIReports: reports.length,
+
+            highRisk: reports.filter(r =>
+                (r.aiAnalysis?.riskScore || 0) >= 80
+            ).length,
+
+            mediumRisk: reports.filter(r => {
+
+                const score = r.aiAnalysis?.riskScore || 0;
+
+                return score >= 50 && score < 80;
+
+            }).length,
+
+            lowRisk: reports.filter(r =>
+                (r.aiAnalysis?.riskScore || 0) < 50
+            ).length,
+
+            genuineReports: reports.filter(r =>
+                r.aiAnalysis?.isFake === false
+            ).length,
+
+            suspiciousReports: reports.filter(r =>
+                r.aiAnalysis?.isFake === true
+            ).length,
+
+            averageConfidence:
+
+                reports.length > 0
+                    ? Math.round(
+                        reports.reduce(
+                            (sum, r) =>
+                                sum +
+                                (r.aiAnalysis?.confidence || 0),
+                            0
+                        ) / reports.length
+                    )
+                    : 0,
+
+            categoryDistribution: {},
+
+            priorityDistribution: {}
+
+        };
+
+        reports.forEach(report => {
+
+            const category =
+                report.aiAnalysis?.category ||
+                "Unknown";
+
+            analytics.categoryDistribution[category] =
+                (analytics.categoryDistribution[category] || 0) + 1;
+
+            const priority =
+                report.aiAnalysis?.priority ||
+                "Unknown";
+
+            analytics.priorityDistribution[priority] =
+                (analytics.priorityDistribution[priority] || 0) + 1;
+
+        });
+
+        res.status(200).json({
+
+            success: true,
+            data: analytics
+
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+
+            success: false,
+            message: error.message
+
+        });
+
+    }
+
+};
+
 // Export Controllers
 module.exports = {
     getAdminDashboard,
@@ -545,6 +710,8 @@ module.exports = {
     filterReportsByStatus,
     filterReportsByCategory,
     filterReportsByPriority,
+    filterReportsByRisk,
+    getAIAnalytics,   
     getReportDetails,
     verifyReport,
     rejectReport,

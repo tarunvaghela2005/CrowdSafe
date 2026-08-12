@@ -20,6 +20,8 @@ const testEmailRoutes = require("./routes/testEmailRoutes");
 
 const aiRoutes = require("./routes/aiRoutes");
 
+const rateLimiter = require("./middleware/rateLimiter");
+
 const app = express();
 const cors = require("cors");
 app.use(
@@ -35,8 +37,12 @@ connectDB();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Rate Limiters
+const authLimiter = rateLimiter({ windowMs: 15 * 60 * 1000, max: 20, message: "Too many login/registration attempts. Please try again later." });
+const aiLimiter = rateLimiter({ windowMs: 15 * 60 * 1000, max: 30, message: "AI API request limit reached. Please wait a few minutes." });
+
 // Routes
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/test", testRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/reports", reportRoutes);
@@ -45,7 +51,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/feedback", feedbackRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/email", testEmailRoutes);
-app.use("/api/ai", aiRoutes);
+app.use("/api/ai", aiLimiter, aiRoutes);
 app.get("/", (req, res) => {
   res.send("CrowdSafe API is Running...");
 });

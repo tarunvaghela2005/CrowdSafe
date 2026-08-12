@@ -52,24 +52,20 @@ const createReport = async (req, res) => {
 
 
 
-        // Upload Images to Cloudinary
+        // Upload Images to Cloudinary in Parallel
         let imageUrls = [];
 
-
         if (req.files && req.files.length > 0) {
-
-            for (let file of req.files) {
-
-                const result = await cloudinary.uploader.upload(
+            const uploadPromises = req.files.map((file) =>
+                cloudinary.uploader.upload(
                     `data:${file.mimetype};base64,${file.buffer.toString("base64")}`,
                     {
                         folder: "CrowdSafe/Reports"
                     }
-                );
-
-
-                imageUrls.push(result.secure_url);
-            }
+                )
+            );
+            const uploadResults = await Promise.all(uploadPromises);
+            imageUrls = uploadResults.map((res) => res.secure_url);
         }
         console.log("Creating report with:", {
             title,
@@ -141,39 +137,106 @@ const createReport = async (req, res) => {
 
             aiAnalysis: {
 
-                category:
-                    aiResult?.category || "",
+                category: aiResult?.category ?? "",
 
-                priority:
-                    aiResult?.priority || "",
+                priority: aiResult?.priority ?? "",
 
-                confidence:
-                    aiResult?.confidence || 0,
+                confidence: aiResult?.confidence ?? 0,
 
-                // NEW FIELD
-                riskScore:
-                    aiResult?.riskScore || 0,
+                riskScore: aiResult?.riskScore ?? 0,
 
-                summary:
-                    aiResult?.summary || "",
+                summary: aiResult?.summary ?? "",
 
-                reason:
-                    aiResult?.reason || "",
+                reason: aiResult?.reason ?? "",
 
                 fakeReportProbability:
-                    aiResult?.fakeReportProbability || "",
+                    aiResult?.fakeReportProbability ?? "Low",
 
                 duplicate:
-                    aiResult?.duplicate || null,
+                    aiResult?.duplicate ?? null,
 
                 imageVerification:
-                    aiResult?.imageVerification || null
+                    aiResult?.imageVerification ?? null,
+
+                isFake:
+                    aiResult?.isFake ?? false,
+
+                fakeProbability:
+                    aiResult?.fakeProbability ?? 0
 
             }
         });
 
         console.log("Report saved successfully!");
         console.log(report);
+
+        // ===============================
+        // Realtime AI Notifications
+        // ===============================
+
+        try {
+
+            const io = getIO();
+
+            if (report.aiAnalysis?.riskScore >= 70 &&
+                !report.aiAnalysis?.isFake) {
+
+                io.emit("aiNotification", {
+
+                    type: "HIGH_RISK",
+
+                    title: report.title,
+
+                    message: "High-risk incident detected.",
+
+                    riskScore: report.aiAnalysis.riskScore,
+
+                    priority: report.aiAnalysis.priority
+
+                });
+
+            }
+
+            if (report.aiAnalysis?.duplicate?.isDuplicate) {
+
+                io.emit("aiNotification", {
+
+                    type: "DUPLICATE",
+
+                    title: report.title,
+
+                    message: "Possible duplicate report.",
+
+                    similarity:
+                        report.aiAnalysis.duplicate.similarity
+
+                });
+
+            }
+
+            if (report.aiAnalysis?.isFake) {
+
+                io.emit("aiNotification", {
+
+                    type: "FAKE",
+
+                    title: report.title,
+
+                    message: "AI detected a suspicious report.",
+
+                    fakeProbability:
+                        report.aiAnalysis.fakeProbability
+
+                });
+
+            }
+
+        }
+        catch (err) {
+
+            console.log("AI Notification Error:", err.message);
+
+        }
 
 
 
@@ -431,44 +494,98 @@ const updateReportStatus = async (req, res) => {
 
         }
 
+        const { status } = req.body;
 
-        let report = await Report.findByIdAndUpdate(
+        // Allowed statuses
+        const allowedStatuses = [
+            "Pending",
+            "Verified",
+            "Rejected",
+            "Resolved"
+        ];
 
-            req.params.id,
+        if (!allowedStatuses.includes(status)) {
 
-            {
-                status: req.body.status
-            },
-
-            {
-                returnDocument: "after",
-                runValidators: true
-            }
-
-        ).populate("category")
-            .populate("reportedBy", "name email role");
-
-
-        if (!report) {
-
-            return res.status(404).json({
-
+            return res.status(400).json({
                 success: false,
-                message: "Report not found"
-
+                message: "Invalid report status"
             });
 
         }
 
+        // Find report first
+        let report = await Report.findById(req.params.id)
+            .populate("category")
+            .populate("reportedBy", "name email role");
 
+        if (!report) {
+
+            return res.status(404).json({
+                success: false,
+                message: "Report not found"
+            });
+
+        }
+
+        // Update status
+        report.status = status;
+
+        await report.save();
+
+        // =====================================
+        // Notification Messages
+        // =====================================
+
+        let notificationTitle = "Report Status Updated";
+        let notificationMessage =
+            `Your report "${report.title}" status is now ${status}`;
+
+        let notificationType = "Report";
+
+        if (status === "Verified") {
+
+            notificationTitle = "Report Verified";
+
+            notificationMessage =
+                `Your report "${report.title}" has been verified successfully.`;
+
+            notificationType = "Success";
+
+        }
+
+        else if (status === "Rejected") {
+
+            notificationTitle = "Report Rejected";
+
+            notificationMessage =
+                `Your report "${report.title}" has been rejected.`;
+
+            notificationType = "Warning";
+
+        }
+
+        else if (status === "Resolved") {
+
+            notificationTitle = "Report Resolved";
+
+            notificationMessage =
+                `Your report "${report.title}" has been resolved.`;
+
+            notificationType = "Success";
+
+        }
+
+        // =====================================
         // Email Notification
+        // =====================================
+
         try {
 
             await sendEmail(
 
                 report.reportedBy.email,
 
-                "CrowdSafe Report Status Updated",
+                `CrowdSafe - ${notificationTitle}`,
 
                 `Hello ${report.reportedBy.name},
 
@@ -480,9 +597,7 @@ Thank you for using CrowdSafe.`
 
             );
 
-
             console.log("Status update email sent");
-
 
         } catch (error) {
 
@@ -493,26 +608,27 @@ Thank you for using CrowdSafe.`
 
         }
 
+        // =====================================
+        // Save Notification
+        // =====================================
 
-
-        // Save Notification in Database
         try {
 
             await Notification.create({
 
                 user: report.reportedBy._id,
 
-                title: "Report Status Updated",
+                title: notificationTitle,
 
-                message: `Your report "${report.title}" status is now ${report.status}`,
+                message: notificationMessage,
 
-                type: "Report"
+                type: notificationType
 
             });
 
-
-            console.log("Database notification created");
-
+            console.log(
+                "Database notification created"
+            );
 
         } catch (error) {
 
@@ -523,24 +639,31 @@ Thank you for using CrowdSafe.`
 
         }
 
-
-
+        // =====================================
         // Socket.IO Realtime Notification
+        // =====================================
+
         try {
 
             getIO()
                 .to(report.reportedBy._id.toString())
                 .emit("notification", {
 
-                    title: "Report Status Updated",
+                    title: notificationTitle,
 
-                    message: `Your report "${report.title}" status is now ${report.status}`
+                    message: notificationMessage,
+
+                    type: notificationType,
+
+                    reportId: report._id,
+
+                    status: report.status
 
                 });
 
-
-            console.log("Realtime notification sent");
-
+            console.log(
+                "Realtime notification sent"
+            );
 
         } catch (error) {
 
@@ -551,16 +674,20 @@ Thank you for using CrowdSafe.`
 
         }
 
-
+        // =====================================
+        // Response
+        // =====================================
 
         res.status(200).json({
 
             success: true,
-            message: "Report status updated successfully",
+
+            message:
+                "Report status updated successfully",
+
             data: report
 
         });
-
 
     } catch (error) {
 
@@ -569,6 +696,7 @@ Thank you for using CrowdSafe.`
         res.status(500).json({
 
             success: false,
+
             message: error.message
 
         });

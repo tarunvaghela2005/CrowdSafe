@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 
+const upload = require("../middleware/upload");
+
 const {
     getAllUsers,
     getUserById,
@@ -10,7 +12,8 @@ const {
     getUserReports,
     searchUserReports,
     getProfile,
-    updateProfile
+    updateProfile,
+    changePassword
 } = require("../controllers/userController");
 
 const protect = require("../middleware/authMiddleware");
@@ -29,8 +32,10 @@ router.get("/reports/search", protect, searchUserReports);
 
 // Profile
 router.get("/profile", protect, getProfile);
+router.put("/profile", protect, upload.single("profileImage"), updateProfile);
 
-router.put("/profile", protect, updateProfile);
+// Change Password
+router.post("/change-password", protect, changePassword);
 
 // ================= ADMIN ROUTES =================
 

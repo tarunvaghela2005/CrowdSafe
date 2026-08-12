@@ -13,6 +13,8 @@ const {
     filterReportsByStatus,
     filterReportsByCategory,
     filterReportsByPriority,
+    filterReportsByRisk,
+    getAIAnalytics,
     getReportDetails,
     verifyReport,
     rejectReport,
@@ -100,6 +102,15 @@ router.get(
     roleMiddleware("admin"),
     getReportDetails
 );
+
+router.get(
+    "/reports/filter/risk",
+    authMiddleware,
+    roleMiddleware("admin"),
+    filterReportsByRisk
+);
+
+
 router.patch(
     "/reports/:id/verify",
     authMiddleware,
@@ -122,11 +133,19 @@ router.delete(
 );
 
 router.get(
+    "/analytics/ai",
+    authMiddleware,
+    roleMiddleware("admin"),
+    getAIAnalytics
+);
+
+router.get(
     "/reports",
     authMiddleware,
     roleMiddleware("admin"),
     getAllReports,
 );
+
 
 
 module.exports = router;

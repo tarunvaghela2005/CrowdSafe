@@ -127,7 +127,17 @@ const reportSchema = new mongoose.Schema(
             imageVerification: {
                 type: Object,
                 default: null
-            }
+            },
+
+            isFake: {
+                type: Boolean,
+                default: false
+            },
+
+            fakeProbability: {
+                type: Number,
+                default: 0
+            },
 
         }
 
@@ -136,5 +146,11 @@ const reportSchema = new mongoose.Schema(
         timestamps: true
     }
 );
+
+// Database Indexes for Fast Dashboard Queries & Filtering
+reportSchema.index({ reportedBy: 1, createdAt: -1 });
+reportSchema.index({ status: 1 });
+reportSchema.index({ priority: 1 });
+reportSchema.index({ "aiAnalysis.riskScore": -1 });
 
 module.exports = mongoose.model("Report", reportSchema);
