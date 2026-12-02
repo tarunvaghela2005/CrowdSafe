@@ -1,4 +1,4 @@
-const { OAuth2Client } = require("google-auth-library");
+﻿const { OAuth2Client } = require("google-auth-library");
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const crypto = require("crypto");
 const User = require("../models/User");
@@ -146,7 +146,8 @@ exports.forgotPassword = async (req, res) => {
         await user.save();
 
         // Reset link
-        const resetUrl = `http://localhost:5173/reset-password/${resetToken}`;
+        const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").split(",")[0].trim();
+        const resetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
         // Send email
         await sendEmail(
